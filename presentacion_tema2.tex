@@ -1,0 +1,486 @@
+% =====================================================================
+%  Tema 2: Busqueda y ordenamiento  -  Registro de datos meteorologicos
+%  Estructura de Datos (2026-II)
+%  Autor: Albert Anderson Mendoza Torres
+%
+%  COMPILAR CON XeLaTeX (necesita las fuentes Fira Sans y DejaVu Sans Mono):
+%      xelatex presentacion_tema2.tex   (dos veces)
+%  En Overleaf: Menu -> Compiler -> XeLaTeX
+% =====================================================================
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usepackage{fontspec}
+\setsansfont{Fira Sans}
+\setmonofont{DejaVu Sans Mono}[Scale=MatchLowercase]
+% (No se usa babel: la presentacion no necesita hifenacion y asi compila en cualquier instalacion)
+\usepackage{amssymb}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,decorations.pathreplacing}
+
+% ---------- Paleta (la misma del material del aula virtual) ----------
+\definecolor{teal}{HTML}{006973}
+\definecolor{amber}{HTML}{E09628}
+\definecolor{mgray}{HTML}{6C6C6C}
+\definecolor{lgray}{HTML}{ECECEC}
+\definecolor{hl}{HTML}{F4DAB4}
+\definecolor{codebg}{HTML}{F5F5F5}
+
+% ---------- Estilo beamer ----------
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{normal text}{fg=black!85}
+\setbeamersize{text margin left=1cm,text margin right=1cm}
+\setbeamertemplate{frametitle}{%
+  \vskip 0.7em
+  {\color{teal}\bfseries\Large\insertframetitle}\par
+  \nointerlineskip\vskip 0.3em
+  {\color{teal}\rule{1.4cm}{2pt}}\par
+  \vskip 0.2em
+}
+\setbeamertemplate{footline}{%
+  \hfill{\color{mgray}\scriptsize\insertframenumber}\hspace{0.6cm}\vspace{0.35cm}}
+\setbeamertemplate{itemize item}{\color{teal}\rule[0.2ex]{0.45em}{0.45em}}
+\setbeamerfont{itemize/enumerate body}{size=\normalsize}
+\setbeamertemplate{enumerate item}{\color{teal}\insertenumlabel.}
+
+\newcommand{\ok}{{\color{teal}\checkmark}}
+\newcommand{\no}{{\color{amber}$\times$}}
+\newcommand{\cod}[1]{\texttt{\color{teal}#1}}
+
+% ---------- Codigo C++ resaltado ----------
+\lstdefinestyle{cpp}{
+  language=C++,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{teal}\bfseries,
+  commentstyle=\color{mgray}\itshape,
+  stringstyle=\color{amber!85!black},
+  emph={ofstream,ifstream,string,Registro,streampos},
+  emphstyle=\color{teal!70!black},
+  moredelim=**[is][\color{amber}\bfseries]{@}{@},
+  backgroundcolor=\color{codebg},
+  frame=l, rulecolor=\color{teal}, framerule=2pt,
+  framesep=5pt, xleftmargin=7pt,
+  showstringspaces=false, columns=fullflexible, keepspaces=true,
+  upquote=true
+}
+\lstset{style=cpp}
+
+% cajas guardadas para poder usar codigo dentro de TikZ y overlays
+\newsavebox{\cA}\newsavebox{\cB}\newsavebox{\cC}\newsavebox{\cD}
+\newsavebox{\cE}\newsavebox{\cF}
+
+% ---------- Estilos TikZ ----------
+\tikzset{
+  lbl/.style={font=\footnotesize\bfseries, text=mgray},
+  mono/.style={font=\ttfamily\small},
+  arr/.style={-{Stealth[length=2.6mm]}, amber, thick},
+  tarr/.style={-{Stealth[length=2.6mm]}, teal, thick},
+  box/.style={draw=teal, thick, rounded corners=3pt, fill=white, inner sep=5pt},
+  docnode/.style={inner sep=7pt, fill=white, text=black!85, align=left, font=\ttfamily\small},
+}
+% borde de "hoja con esquina doblada" alrededor de un nodo ya definido
+\newcommand{\docborder}[2][]{%
+  \draw#1[mgray,thick] (#2.north west) -- ([xshift=-0.35cm]#2.north east)
+     -- ([yshift=-0.35cm]#2.north east) -- (#2.south east) -- (#2.south west) -- cycle;
+  \draw#1[mgray,thick] ([xshift=-0.35cm]#2.north east) -- ++(0,-0.35) -- ++(0.35,0);}
+% icono pequeno de archivo (x, y, color de las lineas)
+\newcommand{\fileicon}[3]{%
+  \begin{scope}[shift={(#1,#2)}]
+    \draw[mgray,thick,fill=white] (-0.55,-0.7)--(-0.55,0.7)--(0.2,0.7)--(0.55,0.35)--(0.55,-0.7)--cycle;
+    \draw[mgray,thick] (0.2,0.7)--(0.2,0.35)--(0.55,0.35);
+    \foreach \i in {0.05,-0.2,-0.45} \draw[#3,thick] (-0.33,\i)--(0.33,\i);
+  \end{scope}}
+
+\title{Búsqueda y ordenamiento}
+\author{Albert Anderson Mendoza Torres}
+\date{}
+
+
+\tikzset{
+  cell/.style={draw=teal,thick,minimum width=1.25cm,minimum height=0.7cm,font=\ttfamily\footnotesize,fill=white,inner sep=2pt},
+  gcell/.style={cell,fill=lgray,draw=mgray!50,text=mgray},
+  acell/.style={cell,draw=amber,fill=hl!70},
+  tcell/.style={cell,fill=teal!15},
+  ccell/.style={cell},
+  idx/.style={font=\ttfamily\tiny,text=mgray},
+}
+\newsavebox{\cG}
+
+\begin{document}
+
+% ===================== 1. PORTADA =====================
+\begin{frame}[plain]
+\centering
+\vspace{0.9cm}
+{\color{teal}\bfseries\fontsize{34}{38}\selectfont Búsqueda y ordenamiento\par}
+\vspace{0.25cm}
+{\color{mgray}\Large Registro de datos meteorológicos\par}
+\vspace{0.1cm}
+{\color{mgray}\small Estructura de Datos · 2026-II · Tema 2\par}
+\vspace{0.5cm}
+\begin{tikzpicture}
+  \foreach \h [count=\i from 0] in {0.5,0.9,0.7,1.2,0.6}
+    \fill[teal] (-1.0+\i*0.4,0) rectangle ++(0.3,\h);
+  \foreach \h [count=\i from 0] in {0.4,0.6,0.8,1.0,1.2}
+    \fill[amber] (1.2+\i*0.4,0) rectangle ++(0.3,\h);
+  \draw[tarr] (0.95,0.6) -- (1.15,0.6);
+\end{tikzpicture}\par
+\vspace{0.5cm}
+{\normalsize Albert Anderson Mendoza Torres\par}
+\end{frame}
+
+% ===================== 2. OBJETIVOS =====================
+\begin{frame}{Objetivos}
+\vspace{0.3cm}
+\begin{itemize}\setlength{\itemsep}{0.55em}
+  \item<1-> Entender \textbf{por qué} importa buscar y ordenar bien
+  \item<2-> Comparar la búsqueda \textbf{secuencial} y la \textbf{binaria}
+  \item<3-> Conocer cinco algoritmos de ordenamiento y su costo
+  \item<4-> Aplicarlos al historial de Puno con \cod{sort}
+\end{itemize}
+\vspace{0.6cm}
+\begin{center}
+\begin{tikzpicture}
+  \node<5->[draw=amber,thick,rounded corners=3pt,inner sep=7pt,fill=hl!50,font=\normalsize]
+    {\textbf{Aplicación:} la misma del Tema 1, ahora con el historial en un vector};
+\end{tikzpicture}
+\end{center}
+\end{frame}
+
+% ===================== 3. POR QUE IMPORTA =====================
+\begin{frame}{¿Por qué importa?}
+\centering
+\begin{tikzpicture}
+  \draw[->,mgray,thick] (0,0) -- (6.3,0) node[below left,font=\scriptsize,text=mgray]{datos};
+  \draw[->,mgray,thick] (0,0) -- (0,4.9) node[above,font=\scriptsize,text=mgray]{operaciones};
+  \draw<1->[teal,very thick,domain=0:5.8,samples=30] plot (\x,{0.2*\x});
+  \node<1->[teal,font=\small] at (6.2,1.45) {$n$};
+  \draw<2->[amber,very thick,domain=0:5.8,samples=40] plot (\x,{0.13*\x*\x});
+  \node<2->[amber,font=\small] at (5.2,4.8) {$n^2$};
+  \draw<3->[teal!70!black,very thick,dashed,domain=0.1:5.8,samples=40] plot (\x,{0.19*\x*ln(1+\x)});
+  \node<3->[teal!70!black,font=\small] at (6.5,2.2) {$n\log n$};
+
+  \node<4->[anchor=west,align=left,font=\small] at (7.7,3.6) {\textbf{1\,000\,000} de datos:};
+  \node<4->[anchor=west,align=left,font=\small] at (7.7,2.8) {secuencial: \textcolor{amber}{\textbf{1\,000\,000}} comparaciones};
+  \node<4->[anchor=west,align=left,font=\small] at (7.7,2.1) {binaria: \textcolor{teal}{\textbf{20}} comparaciones};
+  \node<5->[anchor=west,align=left,font=\footnotesize,text=mgray,text width=5.8cm] at (7.7,0.8)
+     {Nuestro historial crece un registro por día: 10 años son 3\,650 registros; con varias estaciones, millones.};
+\end{tikzpicture}
+\end{frame}
+
+% ===================== 4. DEL ARCHIVO AL VECTOR =====================
+\begin{frame}[fragile]{Del archivo al vector}
+\begin{lrbox}{\cA}\begin{minipage}{9.3cm}
+\begin{lstlisting}
+vector<Registro> datos;
+Registro r;
+while (@leerRegistro@(archivo, r))   // lo del Tema 1
+    datos.@push_back@(r);
+\end{lstlisting}
+\end{minipage}\end{lrbox}
+\centering
+\begin{tikzpicture}
+  \fileicon{-6.2}{3.4}{teal}
+  \node[mono,font=\ttfamily\scriptsize,text=mgray] at (-6.2,2.5) {clima.txt};
+  \draw<2->[arr] (-5.5,3.4) -- (-4.6,3.4);
+  \foreach \t [count=\i from 0] in {{[0]},{[1]},{[2]},{[3]},{$\cdots$},{[24]}}
+    \node<2->[cell,minimum width=1.55cm] at (-3.9+\i*1.7,3.4) {\t};
+  \node<2->[lbl] at (0.3,4.2) {\texttt{vector<Registro> datos}};
+  \node<3->[font=\footnotesize,text=mgray] at (0.3,2.5) {un registro por línea del archivo};
+  \node[anchor=north west] at (-6.9,1.9) {\usebox{\cA}};
+\end{tikzpicture}
+\end{frame}
+
+% ===================== 5. SECUENCIAL =====================
+\begin{frame}{Búsqueda secuencial}
+\centering
+\begin{tikzpicture}
+  \node[lbl] at (0,4.2) {buscar la fecha 2026-10-18};
+  \foreach \d [count=\i from 0] in {10-14,10-15,10-16,10-17,10-18} {
+    \node[cell,minimum width=1.9cm] (c\i) at (-4.4+\i*2.2,2.8) {\d};
+  }
+  \foreach \i in {2,3,4,5}
+    \node<\i->[amber,font=\Large] at (-4.4+\the\numexpr\i-2\relax*2.2,2.0) {$\times$};
+  \node<6->[teal,font=\Large] at (4.4,2.0) {\checkmark};
+  \fill<6->[hl,opacity=0.7] (3.4,2.4) rectangle (5.4,3.2);
+  \node<6->[cell,minimum width=1.9cm,draw=amber] at (4.4,2.8) {\textbf{10-18}};
+  \node<6->[draw=teal,thick,rounded corners=3pt,inner sep=6pt,font=\normalsize] at (0,0.9)
+     {5 comparaciones, una por registro};
+  \node<7->[font=\small,text=mgray] at (0,-0.1) {En \texttt{clima.txt} (25 registros), la misma fecha cuesta \textbf{18} comparaciones.};
+\end{tikzpicture}
+\end{frame}
+
+% ===================== 6. BINARIA =====================
+\begin{frame}{Búsqueda binaria}
+\centering
+\begin{tikzpicture}
+  \node[lbl] at (0,4.5) {buscar 2026-10-08 en fechas \textbf{ordenadas}};
+  \foreach \d [count=\i from 0] in {10-01,10-02,10-03,10-04,10-05,10-06,10-07,10-08,10-09} {
+    \node[cell,minimum width=1.3cm] at (-6.2+\i*1.55,3.0) {\d};
+    \node[idx] at (-6.2+\i*1.55,2.5) {\i};
+  }
+  \foreach \i in {0,1,2,3,4} \node<3->[gcell,minimum width=1.3cm] at (-6.2+\i*1.55,3.0) {\ifcase\i 10-01\or 10-02\or 10-03\or 10-04\or 10-05\fi};
+  \foreach \i in {5,6} \node<4->[gcell,minimum width=1.3cm] at (-6.2+\i*1.55,3.0) {\ifcase\i 0\or 0\or 0\or 0\or 0\or 10-06\or 10-07\fi};
+  \node<2>[acell,minimum width=1.3cm] at (-6.2+4*1.55,3.0) {10-05};
+  \node<3>[acell,minimum width=1.3cm] at (-6.2+6*1.55,3.0) {10-07};
+  \node<4->[tcell,minimum width=1.3cm,draw=amber] at (-6.2+7*1.55,3.0) {\textbf{10-08}};
+  \node<2>[font=\small,align=center] at (0,1.5) {1.ª comparación: \texttt{10-05 < 10-08}, descarto la izquierda};
+  \node<3>[font=\small,align=center] at (0,1.5) {2.ª comparación: \texttt{10-07 < 10-08}, descarto la izquierda};
+  \node<4->[font=\small,align=center] at (0,1.5) {3.ª comparación: \textbf{encontrada}};
+  \node<4->[draw=teal,thick,rounded corners=3pt,inner sep=6pt,font=\normalsize] at (-2.3,0.5) {3 comparaciones, no 8};
+  \node<5->[draw=amber,thick,rounded corners=3pt,fill=hl!50,inner sep=6pt,font=\small] at (0,-0.6)
+     {Exige datos \textbf{ordenados}. Con 25 registros: 5 comparaciones (la secuencial, 18)};
+\end{tikzpicture}
+\end{frame}
+
+% ===================== 7. BURBUJA =====================
+\begin{frame}{Burbuja: comparar vecinos}
+\centering
+\begin{tikzpicture}
+  \node[lbl,anchor=east] at (1.3,3.6) {inicio};
+  \foreach \v [count=\i from 0] in {2.4,-0.5,1.2,-1.8,0.4}
+    \node[cell,minimum width=1.2cm] at (2.0+\i*1.3,3.6) {\v};
+  \node[lbl,anchor=east,font=\footnotesize\bfseries] at (1.3,2.6) {\only<2->{pasada 1}};
+  \foreach \v/\k [count=\i from 0] in {-0.5/c,1.2/c,-1.8/c,0.4/c,2.4/t}
+    \node<2->[\k cell,minimum width=1.2cm] at (2.0+\i*1.3,2.6) {\v};
+  \node<3->[lbl,anchor=east] at (1.3,1.6) {pasada 2};
+  \foreach \v/\k [count=\i from 0] in {-0.5/c,-1.8/c,0.4/c,1.2/t,2.4/t}
+    \node<3->[\k cell,minimum width=1.2cm] at (2.0+\i*1.3,1.6) {\v};
+  \node<4->[lbl,anchor=east] at (1.3,0.6) {pasada 3};
+  \foreach \v/\k [count=\i from 0] in {-1.8/c,-0.5/c,0.4/t,1.2/t,2.4/t}
+    \node<4->[\k cell,minimum width=1.2cm] at (2.0+\i*1.3,0.6) {\v};
+  \node[anchor=west,align=left,font=\small,text width=4.6cm] at (8.9,3.2)
+     {Compara vecinos: si el de la izquierda es mayor, los intercambia. El mayor \textcolor{teal}{``sube''} al final.};
+  \node<4->[anchor=west,draw=amber,thick,rounded corners=3pt,fill=hl!50,inner sep=6pt,font=\small] at (8.9,1.3)
+     {$\frac{n(n-1)}{2}$ comparaciones};
+\end{tikzpicture}
+\end{frame}
+
+% ===================== 8. SELECCION E INSERCION =====================
+\begin{frame}{Selección e inserción}
+\centering
+\begin{tikzpicture}
+  % Seleccion
+  \node<1->[lbl] at (-3.4,4.3) {selección: elegir el menor};
+  \foreach \v [count=\i from 0] in {2.4,-0.5,1.2,-1.8,0.4}
+    \node<1->[cell,minimum width=1.05cm] at (-6.1+\i*1.2,3.4) {\v};
+  \node<1->[acell,minimum width=1.05cm] at (-6.1+3*1.2,3.4) {-1.8};
+  \foreach \v/\k [count=\i from 0] in {-1.8/t,-0.5/c,1.2/c,2.4/c,0.4/c}
+    \node<2->[\k cell,minimum width=1.05cm] at (-6.1+\i*1.2,2.4) {\v};
+  \node<2->[font=\scriptsize,text=mgray] at (-3.4,1.7) {el menor va al inicio (intercambio)};
+  \node<3->[font=\small,align=center,text width=6cm] at (-3.4,0.7) {$n^2$ comparaciones,\\ pocos intercambios};
+  % Insercion
+  \node<4->[lbl] at (4.0,4.3) {inserción: como las cartas};
+  \foreach \v/\k [count=\i from 0] in {-0.5/t,1.2/t,2.4/t,-1.8/a,0.4/c}
+    \node<4->[\k cell,minimum width=1.05cm] at (0.9+\i*1.2,3.4) {\v};
+  \foreach \v/\k [count=\i from 0] in {-1.8/t,-0.5/t,1.2/t,2.4/t,0.4/c}
+    \node<5->[\k cell,minimum width=1.05cm] at (0.9+\i*1.2,2.4) {\v};
+  \node<5->[font=\scriptsize,text=mgray] at (4.0,1.7) {toma -1.8 y lo coloca en su lugar};
+  \node<6->[font=\small,align=center,text width=6cm] at (4.0,0.7) {casi ordenado: $n$.\\ \textbf{Ideal para un registro nuevo al final}};
+\end{tikzpicture}
+\end{frame}
+
+% ===================== 9. MEZCLA Y RAPIDO =====================
+\begin{frame}{Mezcla y rápido}
+\centering
+\begin{tikzpicture}
+  \node[lbl] at (-3.4,4.4) {mezcla: dividir y mezclar};
+  \foreach \v [count=\i from 0] in {38,27,43,3} \node[cell,minimum width=0.95cm] at (-5.5+\i*1.05,3.6) {\v};
+  \foreach \v [count=\i from 0] in {38,27} \node<2->[cell,minimum width=0.95cm] at (-5.9+\i*1.05,2.6) {\v};
+  \foreach \v [count=\i from 0] in {43,3}  \node<2->[cell,minimum width=0.95cm] at (-3.3+\i*1.05,2.6) {\v};
+  \foreach \v [count=\i from 0] in {27,38} \node<3->[tcell,minimum width=0.95cm] at (-5.9+\i*1.05,1.6) {\v};
+  \foreach \v [count=\i from 0] in {3,43}  \node<3->[tcell,minimum width=0.95cm] at (-3.3+\i*1.05,1.6) {\v};
+  \foreach \v [count=\i from 0] in {3,27,38,43} \node<4->[acell,minimum width=0.95cm] at (-5.5+\i*1.05,0.6) {\v};
+  \node<4->[font=\scriptsize,text=mgray] at (-3.4,-0.05) {mezclar: tomar el menor de los dos};
+  \node<5->[lbl] at (3.9,4.4) {rápido: partir con un pivote};
+  \foreach \v/\k [count=\i from 0] in {10/c,13/a,14/c,37/c,29/c} \node<5->[\k cell,minimum width=0.95cm] at (1.5+\i*1.05,3.6) {\v};
+  \node<6->[font=\scriptsize,text=mgray] at (3.9,2.9) {pivote $=13$};
+  \node<6->[cell,minimum width=0.95cm] at (1.5,2.0) {10};
+  \node<6->[acell,minimum width=0.95cm] at (2.55,2.0) {13};
+  \foreach \v [count=\i from 0] in {14,37,29} \node<6->[cell,minimum width=0.95cm] at (3.6+\i*1.05,2.0) {\v};
+  \node<6->[font=\scriptsize,text=mgray] at (1.5,1.4) {menores};
+  \node<6->[font=\scriptsize,text=mgray] at (4.7,1.4) {mayores};
+  \node<7->[font=\small,align=center,text width=6cm] at (3.9,0.5) {se repite en cada parte};
+\end{tikzpicture}
+\end{frame}
+
+% ===================== 10. COSTOS =====================
+\begin{frame}{¿Cuánto cuesta cada uno?}
+\vspace{0.1cm}
+\centering\large
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{@{}l c l@{}}
+\color{teal}\textbf{algoritmo} & \color{teal}\textbf{comparaciones} & \color{teal}\textbf{estable}\\
+\uncover<1->{burbuja & $n^2$ \ ($n$ si ya está ordenado) & \ok}\\
+\uncover<2->{selección & $n^2$ & \no}\\
+\uncover<3->{inserción & $n^2$ \ ($n$ si está casi ordenado) & \ok}\\
+\uncover<4->{mezcla & $n\log n$ & \ok}\\
+\uncover<5->{rápido & $n\log n$ \ (peor caso $n^2$) & \no}\\
+\uncover<6->{\texttt{sort} & $n\log n$ garantizado & \no \ {\small (\texttt{stable\_sort}: \ok)}}
+\end{tabular}
+\end{frame}
+
+% ===================== 11. EXPERIMENTO =====================
+\begin{frame}{1000 registros de Puno}
+\centering
+\begin{tikzpicture}
+  \node[font=\footnotesize,text=mgray,anchor=west] at (-6.8,4.4) {comparaciones al ordenar por temperatura (datos simulados)};
+  \node<1->[anchor=east,font=\small\bfseries] at (-4.2,3.6) {burbuja};
+  \fill<1->[amber] (-4.1,3.4) rectangle ++(8.15,0.4);
+  \node<1->[anchor=west,font=\scriptsize\bfseries] at (4.2,3.6) {498\,372};
+  \node<1->[anchor=east,font=\small\bfseries] at (-4.2,2.8) {selección};
+  \fill<1->[amber] (-4.1,2.6) rectangle ++(8.2,0.4);
+  \node<1->[anchor=west,font=\scriptsize\bfseries] at (4.2,2.8) {499\,500};
+  \node<1->[anchor=east,font=\small\bfseries] at (-4.2,2.0) {inserción};
+  \fill<1->[amber] (-4.1,1.8) rectangle ++(4.24,0.4);
+  \node<1->[anchor=west,font=\scriptsize\bfseries] at (0.3,2.0) {258\,649};
+  \node<2->[anchor=east,font=\small\bfseries] at (-4.2,1.2) {mezcla};
+  \fill<2->[teal] (-4.1,1.0) rectangle ++(0.14,0.4);
+  \node<2->[anchor=west,font=\scriptsize\bfseries] at (-3.8,1.2) {8\,301};
+  \node<2->[anchor=east,font=\small\bfseries] at (-4.2,0.4) {rápido};
+  \fill<2->[teal] (-4.1,0.2) rectangle ++(0.21,0.4);
+  \node<2->[anchor=west,font=\scriptsize\bfseries] at (-3.7,0.4) {12\,995};
+  \node<2->[anchor=east,font=\small\bfseries] at (-4.2,-0.4) {\texttt{sort}};
+  \fill<2->[teal] (-4.1,-0.6) rectangle ++(0.17,0.4);
+  \node<2->[anchor=west,font=\scriptsize\bfseries] at (-3.75,-0.4) {10\,048};
+  \node<3->[draw=teal,thick,rounded corners=3pt,fill=white,inner sep=6pt,font=\normalsize] at (2.6,0.1)
+     {\texttt{sort}: casi \textbf{50 veces menos} que burbuja};
+\end{tikzpicture}
+\end{frame}
+
+% ===================== 12. ESTABLE =====================
+\begin{frame}{Ordenamiento estable}
+\centering
+\begin{tikzpicture}
+  \node[lbl,anchor=west] at (-6.8,4.4) {ordenar por lluvia (mayor primero); \texttt{10-05} y \texttt{10-06} empatan en 0.0};
+  \node<1->[anchor=east,font=\footnotesize,text=mgray] at (-0.6,3.4) {antes (por fecha)};
+  \foreach \d/\p [count=\i from 0] in {10-05/0.0,10-06/0.0,10-07/1.2}
+    \node<1->[cell,minimum width=1.95cm] at (0.5+\i*2.1,3.4) {\d\ \p};
+  \node<2->[teal,font=\small\bfseries,anchor=east,align=right] at (-0.6,2.2) {estable \ok\\[-1pt]{\scriptsize\mdseries empates por fecha}};
+  \foreach \d/\p/\k [count=\i from 0] in {10-07/1.2/c,10-05/0.0/t,10-06/0.0/t}
+    \node<2->[\k cell,minimum width=1.95cm] at (0.5+\i*2.1,2.2) {\d\ \p};
+  \node<3->[amber!85!black,font=\small\bfseries,anchor=east,align=right] at (-0.6,1.0) {no estable \no\\[-1pt]{\scriptsize\mdseries empates desordenados}};
+  \foreach \d/\p/\k [count=\i from 0] in {10-07/1.2/c,10-06/0.0/a,10-05/0.0/a}
+    \node<3->[\k cell,minimum width=1.95cm] at (0.5+\i*2.1,1.0) {\d\ \p};
+  \node<4->[font=\small,align=center,text width=12cm] at (0,-0.3)
+     {Estables: burbuja, inserción, mezcla, \texttt{stable\_sort}.\\ No estables: selección, rápido, \texttt{sort}.};
+\end{tikzpicture}
+\end{frame}
+
+% ===================== 13. EN LA PRACTICA =====================
+\begin{frame}[fragile]{En la práctica: \texttt{sort} y \texttt{lower\_bound}}
+\begin{lrbox}{\cD}\begin{minipage}{12.6cm}
+\begin{lstlisting}
+// ordenar por temperatura (la mas fria primero)
+@sort@(datos.begin(), datos.end(),
+     [](const Registro& a, const Registro& b) {
+         return a.temperatura < b.temperatura;
+     });
+
+// buscar una fecha (datos ordenados por fecha)
+auto it = @lower_bound@(datos.begin(), datos.end(), fecha,
+     [](const Registro& r, const string& f) {
+         return strcmp(r.fecha, f.c_str()) < 0;
+     });
+\end{lstlisting}
+\end{minipage}\end{lrbox}
+\centering
+\vspace{0.1cm}
+\usebox{\cD}\par
+\vspace{0.4cm}
+{\small\color{mgray}\texttt{sort}: $O(n\log n)$ garantizado \quad·\quad con empates que importan: \texttt{stable\_sort}}
+\end{frame}
+
+% ===================== 14. TODO JUNTO =====================
+\begin{frame}{Todo junto}
+\centering
+\begin{tikzpicture}
+  \foreach \t/\u/\s [count=\i from 0] in {archivo/{.txt}/1, estructuras/{vector}/2, ordenar/{sort}/3, buscar/{binaria}/4} {
+    \node<\s->[box,minimum width=2.7cm,minimum height=1.0cm,align=center,font=\small\bfseries,text=teal] (p\i) at (-5.0+\i*3.3,4.0) {\t\\[-2pt]{\ttfamily\scriptsize\color{mgray}\u}};
+  }
+  \draw<2->[arr] (p0.east) -- (p1.west);
+  \draw<3->[arr] (p1.east) -- (p2.west);
+  \draw<4->[arr] (p2.east) -- (p3.west);
+  \node<5->[lbl] at (-3.3,2.5) {los 5 días más fríos};
+  \node<5->[mono,font=\ttfamily\footnotesize,align=left,anchor=north west] at (-5.9,2.1)
+    {\textcolor{amber}{1.} 10-13 \ -3.1\\\textcolor{amber}{2.} 10-04 \ -2.0\\\textcolor{amber}{3.} 10-12 \ -1.8\\\textcolor{amber}{4.} 10-03 \ -1.2\\\textcolor{amber}{5.} 10-14 \ -0.9};
+  \node<5->[lbl] at (3.3,2.5) {los 5 días más lluviosos};
+  \node<5->[mono,font=\ttfamily\footnotesize,align=left,anchor=north west] at (0.8,2.1)
+    {\textcolor{amber}{1.} 10-25 \ 11.6 mm\\\textcolor{amber}{2.} 10-18 \ \ 9.2 mm\\\textcolor{amber}{3.} 10-17 \ \ 6.4 mm\\\textcolor{amber}{4.} 10-09 \ \ 5.5 mm\\\textcolor{amber}{5.} 10-24 \ \ 5.0 mm};
+\end{tikzpicture}
+\end{frame}
+
+% ===================== 15. CUAL USAR =====================
+\begin{frame}{¿Cuál usar?}
+\vspace{0.2cm}
+\renewcommand{\arraystretch}{1.6}
+\begin{tabular}{@{}l c l@{}}
+\uncover<1->{buscar pocas veces & {\color{teal}$\rightarrow$} & secuencial}\\
+\uncover<2->{buscar muchas veces & {\color{teal}$\rightarrow$} & ordenar una vez + binaria}\\
+\uncover<3->{pocos datos o casi ordenados & {\color{teal}$\rightarrow$} & inserción}\\
+\uncover<4->{muchos datos & {\color{teal}$\rightarrow$} & \texttt{sort} o mezcla}\\
+\uncover<5->{empates que importan & {\color{teal}$\rightarrow$} & \texttt{stable\_sort}}
+\end{tabular}
+\end{frame}
+
+% ===================== 16. DEMO =====================
+\begin{frame}{Demostración en vivo}
+\vspace{0.2cm}
+\begin{columns}[T]
+\begin{column}{0.50\textwidth}
+{\color{teal}\bfseries Compilar y ejecutar}\par\vspace{0.4em}
+\begin{tikzpicture}
+  \node[anchor=west,fill=codebg,inner sep=6pt,font=\ttfamily\footnotesize,align=left,text width=6.2cm]
+   {g++ -std=c++17 -Wall -Wextra\\\hspace*{2.2em}-o clima2.exe clima\_tema2.cpp\\[2pt]clima2.exe};
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.46\textwidth}
+{\color{teal}\bfseries Lo que veremos}\par\vspace{0.3em}
+\begin{enumerate}\setlength{\itemsep}{0.15em}\small
+  \item Cargar \texttt{clima.txt} en un vector
+  \item Buscar una fecha: 18 vs 5
+  \item Las 5 más frías con burbuja
+  \item 1000 registros: comparar todos
+  \item Estabilidad con empates
+  \item Guardar el resultado ordenado
+\end{enumerate}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ===================== 17. ERRORES =====================
+\begin{frame}{Errores frecuentes}
+\vspace{0.1cm}
+\large\renewcommand{\arraystretch}{1.6}
+\begin{tabular}{@{}l l@{\hspace{0.8em}}l@{}}
+\uncover<1->{\no & búsqueda binaria sin ordenar & \cod{ordenar antes}}\\
+\uncover<2->{\no & comparar \texttt{char[]} con \texttt{==} & \cod{strcmp}}\\
+\uncover<3->{\no & mal el centro o los límites & \cod{bajo + (alto - bajo) / 2}}\\
+\uncover<4->{\no & burbuja con miles de datos & \cod{sort}}\\
+\uncover<5->{\no & ignorar los empates & \cod{stable\_sort}}\\
+\uncover<6->{\no & ordenar el original & ordenar una copia}
+\end{tabular}
+\end{frame}
+
+% ===================== 18. CONCLUSIONES =====================
+\begin{frame}{Conclusiones}
+\centering
+\begin{tikzpicture}
+  \foreach \t/\d/\s [count=\k from 0] in {
+      secuencial/{uno por uno}/1, binaria/{la mitad cada vez}/1, {$n^2$}/{burbuja, selección, inserción}/1,
+      {$n\log n$}/{mezcla, rápido, \texttt{sort}}/2, estable/{respeta los empates}/2, {\texttt{sort}}/{lo que se usa}/2} {
+    \pgfmathtruncatemacro{\col}{mod(\k,3)}
+    \pgfmathtruncatemacro{\row}{int(\k/3)}
+    \node<\s->[draw=teal!60,thick,rounded corners=3pt,minimum width=4.2cm,minimum height=1.25cm,
+          fill=white,align=center]
+        at (-4.6+\col*4.6,3.4-\row*1.45)
+        {{\bfseries\color{teal}\t}\\[1pt]{\small\color{mgray}\d}};
+  }
+  \node<3->[align=center,font=\normalsize] at (0,0.45)
+      {El historial de Puno ya se \textbf{busca} y se \textbf{ordena} con eficiencia.};
+  \node<3->[align=center,font=\footnotesize,text=mgray] at (0,-0.25)
+      {Código y presentaciones en GitHub (enlace en la descripción)};
+\end{tikzpicture}
+\end{frame}
+
+\end{document}
